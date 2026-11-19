@@ -544,12 +544,12 @@ a@ubuntu:~/Desktop$ python3 demo_control_9090.py
 >   ```bash
 >   # 终止dpkg、apt系列占用进程
 >   sudo killall dpkg apt apt-get
->                             
+>                                 
 >   # 删除dpkg与apt缓存锁文件
 >   sudo rm /var/lib/dpkg/lock
 >   sudo rm /var/lib/dpkg/lock-frontend
 >   sudo rm /var/cache/apt/archives/lock
->                             
+>                                 
 >   # 修复异常中断的软件包配置
 >   sudo dpkg --configure -a
 >   ```
@@ -741,10 +741,10 @@ RUN Choose Task:[请输入括号内的数字]
 >   ```bash
 >   # 可以通过修改系统的默认运行级别来实现，将默认运行级别设置为多用户模式（文本模式），执行以下命令
 >   sudo systemctl set-default multi-user.target
->                         
+>                             
 >   # 然后重启系统
 >   sudo reboot
->                         
+>                             
 >   # 如果之后又想恢复到图形界面模式，可以执行以下命令
 >   sudo systemctl set- default graphical.target
 >   sudo reboot
@@ -1490,6 +1490,89 @@ f4:a4:75:bc:14:9d  DESKTOP-KTL292C
 ##### d. 设置黑名单
 
 这个就不抄录了，若后面有需要可以查看原版的文档，在文章表头有PDF链接。
+
+##### e. 问题
+
+- **问题1**
+
+  树莓派两块无线网卡：板载博通`brcmfmac`、USB RTL8821CU。直觉上板载应该固定为`wlan0`、USB 为`wlan1`，但开机后序号经常互换。
+
+  > 根因：`wlan0/wlan1`不是按 “板载优先” 分配，**按驱动注册加载先后顺序分配编号**，谁先初始化完成，谁拿到小号。
+
+  - `brcmfmac`：需要加载固件、固件在芯片 SRAM 初始化，启动偏慢
+  - `rtl8821cu`：USB 枚举 + 驱动初始化流程更快，更容易先注册成功，抢占`wlan0`
+  - 影响变量：USB 供电波动、内核版本、开机前是否插好 USB 网卡，都会改变加载时序
+
+  > 风险：如果直接写死`create_ap wlan1 ...`，一旦序号调换，热点就跑到板载博通网卡上，出现**最多只能接入 6 台设备，第 7 台直接拒绝连接**（博通固件 SRAM 资源不足的硬件限制）
+
+  ###### 方案：仅绑定 USB RTL8821CU 网卡为`wlan-usb`（推荐，最简）
+
+  板载网卡不做规则绑定，任由系统自动分配`wlan0/wlan1`，我们只保证热点网卡名字固定。
+
+  - **1. 编写 udev 规则**
+
+    ```bash
+    sudo nano /etc/udev/rules.d/70-persistent-net.rules
+    ```
+
+    文件内内容（MAC 替换成你自己 USB 网卡的 MAC）：
+
+    ```bash
+    SUBSYSTEM=="net", ACTION=="add", ATTR{address}=="a0:47:d7:80:6c:91", NAME="wlan-usb"
+    ```
+
+    保存：`Ctrl+O` → 回车；退出：`Ctrl+X`
+
+  - **2. 重载 udev 规则生效**
+
+    ```bash
+    sudo udevadm control --reload-rules
+    sudo udevadm trigger
+    # 若trigger后不生效，改用重启
+    sudo reboot
+    ```
+
+  - **3. 网卡识别校验命令（排查用）**
+
+    ```bash
+    # 查看所有网卡
+    ip link show
+    
+    # 查看指定网卡对应的驱动（判断是博通还是8821cu）
+    readlink /sys/class/net/wlan0/device/driver
+    readlink /sys/class/net/wlan1/device/driver
+    
+    # 校验固定名称wlan-usb是否存在
+    ip link | grep wlan-usb
+    readlink /sys/class/net/wlan-usb/device/driver
+    ```
+
+  
+  - **4. 热点启动命令（固定写法）**
+  
+    ```bash
+    # 上行口根据实际情况切换 usb0 / eth1
+    sudo create_ap wlan-usb usb0 RDog-5G 你的密码
+    ```
+  
+  - **常见报错 & 排查**
+  
+    1. 执行 trigger 后找不到 `wlan-usb`
+  
+       - 原因：MAC 地址抄写错误、大小写不匹配；网卡已经完成注册，udev 热触发不生效
+       - 处理：核对 MAC，直接重启设备
+    2. create_ap 提示  `interface not found`
+  
+       - 原因：udev 规则未生效、USB 网卡接触不良 / 供电不足
+    3. 依旧最多连 6 台设备
+  
+       - 原因：热点接口跑成板载博通网卡，确认 AP 接口为`wlan-usb`
+  
+    4. 板载网卡序号来回变
+  
+       - 预期现象：我们没有绑定它，不使用它开热点，无需处理
+  
+    
 
 #### 2. 路由器核心板
 
