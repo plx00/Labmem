@@ -1,7 +1,7 @@
 ---
 title: WEILAN 机器狗（二）
 published: 2025-09-21
-updated: 2026-08-11
+updated: 2026-11-19
 description: 蔚蓝机器狗的群体控制
 image: /assets/bolg_cover/weilan-devq-02.webp
 tags: [机器狗, ROS, 群控]
