@@ -242,11 +242,218 @@ root@sport:~# ip addr
        valid_lft forever preferred_lft forever
 ```
 
+## d. WiFi 看门狗
+
+> 适用平台：Jetson / Debian / Ubuntu / OpenWrt；
+>
+> 网卡：`wlan0` 用途：WiFi 断线自动保活、重连，适配机器人内网控制场景
 
 
 
+### i. 基础原理
 
+本看门狗基于 `wpa_supplicant + wpa_cli` 实现 WiFi 状态巡检与自动重连，几个极易踩坑的边界要点：
 
+1. `/etc/wpa_supplicant.conf`：磁盘静态配置文件，持久保存多条 `network{}` WiFi 账号密码。
+
+2. ```bash
+   wpa_cli -i wlan0 list_networks
+   ```
+
+   查看wpa 进程内存中已加载的 WiFi 列表，这才是 wpa 可以选择接入的集合。
+
+   - 内存仅 1 条 network：`reconnect` 只会反复重试该 SSID，**无法自动切换备选 WiFi**；
+   - 内存多条已启用 network：`reconnect` 时 wpa 自动择优（信号）选择 WiFi 接入；
+
+3. `scan / scan_results` 只是扫描空中 AP 信号，**扫描到 ≠ 拥有接入配置**，没有 network 条目就不能自动连接；
+
+4. `wpa_cli add_network` 添加 WiFi 默认只存内存，必须执行 `save_config` 才写入磁盘 conf；
+
+5. 状态判定标志：`wpa_state=COMPLETED`，代表 WPA 认证握手完成（**认证成功 ≠ 获取到 IP**，因此脚本搭配 `udhcpc` 申请 IP）。
+
+> 风险提示：APP 新增不在 network 列表内的全新 WiFi 时，配网逻辑会和看门狗冲突。推荐增加标记文件 `/tmp/wifi_config_mode`，脚本检测到该文件时暂停保活，交给配网程序操作 wpa。
+
+**配套排查命令**
+
+```bash
+# 查看磁盘保存WiFi配置
+cat /etc/wpa_supplicant.conf
+# 查看wpa进程内加载的WiFi列表（重点）
+wpa_cli -i wlan0 list_networks
+# 查看当前完整连接状态
+wpa_cli -i wlan0 status
+# 扫描周边WiFi
+wpa_cli -i wlan0 scan
+wpa_cli -i wlan0 scan_results
+# 主动重连
+wpa_cli -i wlan0 reconnect
+# 指定network id连接
+wpa_cli -i wlan0 select_network <id>
+# 内存配置持久化写入文件
+wpa_cli -i wlan0 save_config
+# 删除一条WiFi配置
+wpa_cli -i wlan0 remove_network <id>
+```
+
+### ii. 源码
+
+> 逻辑：循环检测 WiFi 状态；断连时拉起 wpa_supplicant、扫描、发起重连；连接成功后执行 udhcpc 获取 IP。
+
+```bash
+#!/bin/sh
+WPA_CONF="/etc/wpa_supplicant.conf"
+IFACE="wlan0"
+
+echo "===== WiFi Watchdog 启动，网卡：$IFACE ====="
+
+while true
+do
+    echo "【$(date)】>>> 开始一轮检测"
+
+    # 查询wpa状态
+    echo "【$(date)】检测 wpa_state..."
+    STATUS_OUT=$(wpa_cli -i ${IFACE} status 2>&1)
+    if echo "$STATUS_OUT" | grep -q "wpa_state=COMPLETED"; then
+        echo "【$(date)】✅ WiFi 已连接 COMPLETED，执行 udhcpc"
+        udhcpc -i ${IFACE}
+    else
+        echo "【$(date)】❌ WiFi 未连接，状态输出：$STATUS_OUT"
+        echo "【$(date)】尝试启动 wpa_supplicant -B -i ${IFACE} -c ${WPA_CONF}"
+        /sbin/wpa_supplicant -B -i ${IFACE} -c ${WPA_CONF}
+        sleep 1
+
+        echo "【$(date)】发起 scan"
+        wpa_cli -i ${IFACE} scan
+        sleep 2
+
+        echo "【$(date)】获取 scan_results"
+        wpa_cli -i ${IFACE} scan_results
+
+        echo "【$(date)】发起 reconnect"
+        wpa_cli -i ${IFACE} reconnect
+
+        echo "【$(date)】等待4s握手"
+        sleep 4
+
+        echo "【$(date)】重连后再次检查状态"
+        STATUS_AFTER=$(wpa_cli -i ${IFACE} status 2>&1)
+        if echo "$STATUS_AFTER" | grep -q "wpa_state=COMPLETED"; then
+            echo "【$(date)】✅ 重连成功，执行 udhcpc"
+            udhcpc -i ${IFACE}
+        else
+            echo "【$(date)】❌ 重连后依旧未连上，状态：$STATUS_AFTER"
+        fi
+    fi
+
+    echo "【$(date)】本轮结束，sleep 7s"
+    echo "-----------------------------------------"
+    sleep 7
+done
+```
+
+### iii. 开机后台自启
+
+脚本路径统一：`/usr/local/bin/wifi_watchdog.sh`
+
+- **前置步骤**
+
+  ```bash
+  # 编辑脚本
+  nano /usr/local/bin/wifi_watchdog.sh
+  # 粘贴上面脚本，nano保存：Ctrl+O → 回车，Ctrl+X退出
+  
+  # 添加执行权限
+  chmod +x /usr/local/bin/wifi_watchdog.sh
+  
+  # 前台测试运行，确认逻辑正常，Ctrl+C停止
+  /usr/local/bin/wifi_watchdog.sh
+  ```
+
+- **方案 1：systemd（Jetson Ubuntu / Debian ✅ 推荐）**
+
+  优点：进程托管、崩溃自动重启、统一日志，适合长期运行
+
+  1. 创建 service 单元
+
+     ```bash
+     nano /etc/systemd/system/wifi-watchdog.service
+     ```
+
+     写入：
+
+     ```bash
+     [Unit]
+     Description=Robot wlan0 WiFi Watchdog
+     After=network.target
+     Wants=network.target
+     
+     [Service]
+     Type=simple
+     ExecStart=/usr/local/bin/wifi_watchdog.sh
+     Restart=always
+     RestartSec=5
+     
+     [Install]
+     WantedBy=multi-user.target
+     ```
+
+  2. 加载配置、设置开机自启并启动服务
+
+     ```bash
+     systemctl daemon-reload
+     systemctl enable wifi-watchdog.service
+     systemctl start wifi-watchdog.service
+     ```
+
+  3. 运维命令
+
+  ```bash
+  systemctl status wifi-watchdog.service      # 查看服务状态
+  journalctl -u wifi-watchdog.service -f      # 实时查看日志
+  systemctl stop wifi-watchdog.service        # 停止看门狗
+  ```
+
+- **方案 2：rc.local（无 systemd 的老系统）**
+
+  > 新版 Ubuntu 默认 rc.local 不激活，优先使用 systemd；末尾`&`不可省略，用于后台运行，防止开机阻塞
+
+  ```bash
+  nano /etc/rc.local
+  ```
+
+  在 `exit 0` 之前添加：
+
+  ```bash
+  /usr/local/bin/wifi_watchdog.sh &
+  ```
+
+  完整示例：
+
+  ```bash
+  #!/bin/sh -e
+  /usr/local/bin/wifi_watchdog.sh &
+  exit 0
+  ```
+
+  赋权：
+
+  ```bash
+  chmod +x /etc/rc.local
+  ```
+
+  重启设备生效。
+
+### iv. 避坑要点（机器狗双网卡 wlan0 + wlan1 AP）
+
+1. **网络服务互斥**：`NetworkManager` /netplan 和本看门狗不能同时使用，会抢占网卡。冲突时关闭：
+
+   ```bash
+   systemctl stop NetworkManager
+   systemctl disable NetworkManager
+   ```
+2. 若本机热点`wlan1`先启动，会产生路由冲突；本脚本目标仅保障局域网互通，不影响内网控制。
+3. 脚本为死循环，必须通过 systemd/rc.local 托管后台，禁止前台常驻。
+4. 日志由 systemd journal 统一收集，脚本自带打印，无需额外重定向。
 
 
 
