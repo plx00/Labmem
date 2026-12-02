@@ -1,7 +1,7 @@
 ---
 title: 各种资料链接
 published: 2026-07-03
-updated: 2026-07-03
+updated: 2026-12-02
 description: 各种资料链接（产品、付费、免费等）
 image: /assets/bolg_cover/data-about.webp
 tags: [资料链接]
@@ -75,7 +75,17 @@ passwordHint: "手机尾号是多少?"
   |                    |                                                              |
   |                    |                                                              |
 
-  
+
+---
+
+- **灵巧手**
+
+  | 公司名称           | 链接                                                         |
+  | ------------------ | ------------------------------------------------------------ |
+  | 深圳市灵巧驱控技术 | https://zcnrg1e5hv0a.feishu.cn/wiki/KN1SwOqSxidq3dkxBuDcCLoinch |
+  |                    |                                                              |
+  |                    |                                                              |
+  |                    |                                                              |
 
 
 
