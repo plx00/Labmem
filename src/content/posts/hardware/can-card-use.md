@@ -17,7 +17,11 @@ passwordHint: ""
 # 前言
 >记录几种CAN的使用方法，基本是一致的
 
+- **can 通讯协议介绍**
+  https://1831996731.cdn.123clouddisk.com/1831996731/48312884#
 
+- **can 通讯 python 使用（可以作为参考）**
+  https://github.com/plx00/dp_swa.git
 
 # 1. KH-UCANFDX6-Mini
 
