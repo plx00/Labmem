@@ -544,12 +544,12 @@ a@ubuntu:~/Desktop$ python3 demo_control_9090.py
 >   ```bash
 >   # 终止dpkg、apt系列占用进程
 >   sudo killall dpkg apt apt-get
->                                 
+>                                   
 >   # 删除dpkg与apt缓存锁文件
 >   sudo rm /var/lib/dpkg/lock
 >   sudo rm /var/lib/dpkg/lock-frontend
 >   sudo rm /var/cache/apt/archives/lock
->                                 
+>                                   
 >   # 修复异常中断的软件包配置
 >   sudo dpkg --configure -a
 >   ```
@@ -741,10 +741,10 @@ RUN Choose Task:[请输入括号内的数字]
 >   ```bash
 >   # 可以通过修改系统的默认运行级别来实现，将默认运行级别设置为多用户模式（文本模式），执行以下命令
 >   sudo systemctl set-default multi-user.target
->                             
+>                               
 >   # 然后重启系统
 >   sudo reboot
->                             
+>                               
 >   # 如果之后又想恢复到图形界面模式，可以执行以下命令
 >   sudo systemctl set- default graphical.target
 >   sudo reboot
@@ -938,6 +938,8 @@ alias dog_run='python3 HiveBltDg/main.py ui'
 ```
 
 ### vi. 热点配置
+
+若后续还有新的机器狗进行编队，需要执行**[WEILAN 机器狗（一）](/posts/project/weilan-devq-01/)**中的 **d. WiFi 看门狗**。
 
 #### 1. USB网卡
 
