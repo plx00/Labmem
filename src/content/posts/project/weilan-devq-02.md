@@ -28,7 +28,7 @@ Github：[AlphaDogDeveloper](https://github.com/AlphaDogDeveloper)
 
 [原文档PDF原件](https://1831996731.share.123pan.cn/123pan/wdzVjv-jgWvd)
 
-[各种代码包文件](https://1831996731.share.123pan.cn/123pan/wdzVjv-TFWvd)
+[各种代码包文件备份](https://1831996731.share.123pan.cn/123pan/wdzVjv-TFWvd)
 
 - **基础环境**
 
@@ -508,6 +508,8 @@ a@ubuntu:~/Desktop$ python3 demo_control_9090.py
 
 # 2. 控制终端
 
+完整的项目地址（暂时告一段落了，差App端了）：https://github.com/plx00/HiveLinkDg.git
+
 **通过一个树莓派的控制终端来群控机器狗。**
 
 > [!TIP]
@@ -544,12 +546,12 @@ a@ubuntu:~/Desktop$ python3 demo_control_9090.py
 >   ```bash
 >   # 终止dpkg、apt系列占用进程
 >   sudo killall dpkg apt apt-get
->                                   
+>                                       
 >   # 删除dpkg与apt缓存锁文件
 >   sudo rm /var/lib/dpkg/lock
 >   sudo rm /var/lib/dpkg/lock-frontend
 >   sudo rm /var/cache/apt/archives/lock
->                                   
+>                                       
 >   # 修复异常中断的软件包配置
 >   sudo dpkg --configure -a
 >   ```
@@ -741,10 +743,10 @@ RUN Choose Task:[请输入括号内的数字]
 >   ```bash
 >   # 可以通过修改系统的默认运行级别来实现，将默认运行级别设置为多用户模式（文本模式），执行以下命令
 >   sudo systemctl set-default multi-user.target
->                               
+>                                   
 >   # 然后重启系统
 >   sudo reboot
->                               
+>                                   
 >   # 如果之后又想恢复到图形界面模式，可以执行以下命令
 >   sudo systemctl set- default graphical.target
 >   sudo reboot
@@ -2017,7 +2019,7 @@ dog@ubuntu:~$ cat /var/lib/misc/dnsmasq.leases
 
 ### ii. 蓝牙通信协议
 
-本节介绍基于蓝牙链路对接手机 APP 控制方案所使用的通信协议规范。
+本节介绍基于蓝牙链路对接手机 APP 控制方案所使用的通信协议规范。不使用蓝牙也可以，通讯协议是相通的。
 
 #### 1. 需求分析
 
