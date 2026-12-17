@@ -508,7 +508,7 @@ a@ubuntu:~/Desktop$ python3 demo_control_9090.py
 
 # 2. 控制终端
 
-完整的项目地址（暂时告一段落了，差App端了）：https://github.com/plx00/HiveLinkDg.git
+项目地址（private）（暂时告一段落了，差App端了）：https://github.com/plx00/HiveLinkDg.git
 
 **通过一个树莓派的控制终端来群控机器狗。**
 

@@ -32,7 +32,7 @@ passwordHint: ""
 
 本文件将在上述基础环境的框架下，详细记录项目开发、测试验证等相关工作的进展。各具体模块可根据实际需求灵活规划与补充。鉴于篇幅及内容聚焦考量，有关系统安装及部分常用配置的具体细节将不做赘述。
 
-
+项目地址（private）：https://github.com/plx00/ZigbeeControl.git
 
 # 1. jethexa_sdk
 
